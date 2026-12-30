@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1560px; height: 940px; padding: 44px 40px 0;
+    background: #F2F3F7;
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    color: #212121;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .wrap { width: 340px; }
+  .cap { text-align: center; font-size: 17px; color: #555; margin-top: 18px; font-weight: 600; }
+  .phone {
+    width: 340px; height: 760px; border-radius: 38px; background: #FFFFFF;
+    box-shadow: 0 18px 46px rgba(30, 36, 70, .18), 0 0 0 8px #1b1c22;
+    overflow: hidden; position: relative; display: flex; flex-direction: column;
+  }
+  .status { height: 44px; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 26px; font-size: 13px; color: #333; }
+  .status .dots { letter-spacing: 2px; }
+  .mtitle { display: flex; align-items: center; gap: 10px; padding: 10px 20px 2px; }
+  .mtitle .menu { font-size: 22px; color: #212121; }
+  .mtitle .name { font-size: 24px; font-weight: 700; }
+  .sub { padding: 4px 20px 12px; font-size: 12.5px; color: #9E9E9E; }
+  .list { flex: 1; overflow: hidden; padding: 0 20px; }
+  .row { display: flex; align-items: center; justify-content: space-between;
+         padding: 15px 0 13px; border-bottom: 1.5px solid #EFEFEF;
+         font-size: 19px; color: #212121; font-weight: 500; }
+  .row.zh { color: #3F51B5; font-weight: 600; }
+  .row.small { font-size: 17px; }
+  .spk { color: #9E9E9E; font-size: 15px; }
+  .bottomnav { height: 58px; border-top: 1.5px solid #EEEEEE; display: flex; background: #fff; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: 3px; font-size: 11.5px; color: #9E9E9E; }
+  .tab.on { color: #3F51B5; }
+  .tab .ic { font-size: 20px; line-height: 20px; }
+  .fab { position: absolute; right: 22px; bottom: 82px; width: 58px; height: 58px;
+         border-radius: 50%; background: #3F51B5; color: #fff; font-size: 32px; font-weight: 300;
+         display: flex; align-items: center; justify-content: center;
+         box-shadow: 0 6px 16px rgba(63, 81, 181, .38); }
+  /* search */
+  .searchbar { display: flex; align-items: center; gap: 8px; margin: 8px 16px 6px;
+               background: #F1F3F4; border-radius: 22px; padding: 10px 16px; }
+  .searchbar .q { font-size: 15px; color: #212121; flex: 1; }
+  .searchbar .btn { font-size: 14px; color: #3F51B5; font-weight: 600; }
+  .wordhead { display: flex; align-items: center; gap: 8px; padding: 12px 20px 0; }
+  .wordhead .w { font-size: 27px; font-weight: 700; flex: 1; }
+  .pill { font-size: 11.5px; color: #3F51B5; border: 1px solid #3F51B5; border-radius: 14px; padding: 4px 10px; }
+  .phon { padding: 2px 20px 0; font-size: 13.5px; color: #757575; }
+  .meaning { padding: 10px 20px 0; font-size: 15px; line-height: 1.55; color: #212121; }
+  .card { margin: 12px 20px 0; padding: 12px 13px; border: 1.5px solid #EEEEEE; border-radius: 12px; }
+  .card .ct { font-size: 11.5px; color: #9E9E9E; }
+  .card .ct2 { font-size: 11.5px; color: #757575; margin-top: 2px; }
+  .ai { font-size: 12.6px; line-height: 1.62; color: #424242; margin-top: 8px; white-space: pre-line; }
+  .ai b { color: #3F51B5; font-weight: 600; }
+  .cursor { display: inline-block; width: 2px; height: 13px; background: #3F51B5; vertical-align: -2px; animation: none; }
+  /* stats */
+  .stitle { padding: 14px 20px 10px; font-size: 25px; font-weight: 700; }
+  .over { margin: 0 20px; padding: 16px; border: 1.5px solid #EEEEEE; border-radius: 14px; }
+  .over .h { font-size: 17px; font-weight: 700; }
+  .grid { display: flex; flex-wrap: wrap; margin-top: 12px; }
+  .cell { width: 50%; padding: 8px 0 10px; }
+  .cell .lb { font-size: 12px; color: #757575; }
+  .cell .val { font-size: 28px; font-weight: 700; margin-top: 2px; }
+  .cell .val span { font-size: 12px; font-weight: 400; color: #9E9E9E; margin-left: 4px; }
+  .cal { margin: 14px 20px 0; padding: 16px; border: 1.5px solid #EEEEEE; border-radius: 14px; }
+  .cal .top { display: flex; justify-content: space-between; align-items: center; }
+  .cal .top .h { font-size: 17px; font-weight: 700; }
+  .cal .top .s { font-size: 12.5px; color: #757575; }
+  .week { display: flex; margin-top: 16px; }
+  .d { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .d .wd { font-size: 10.5px; color: #9E9E9E; }
+  .d.now .wd { color: #3F51B5; font-weight: 700; }
+  .d .num { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; font-size: 13.5px; color: #212121; }
+  .d.done .num { background: #3F51B5; color: #fff; font-weight: 600; }
+  .d.now .num { color: #3F51B5; font-weight: 700; }
+  .stream-hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 14px;
+                 font-size: 11px; color: #9E9E9E; text-align: center; background: #fff; }
+</style>
+</head>
+<body>
+
+  <!-- 1. 首页 -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="status"><span>13:16</span><span class="dots">5G &nbsp; 100%</span></div>
+      <div class="mtitle"><span class="menu">☰</span><span class="name">涛涛单词</span></div>
+      <div class="sub">共 128 个词条 · 点击查看详情，长按可删除</div>
+      <div class="list">
+        <div class="row"><span>a piece of cake</span><span class="spk">🔊</span></div>
+        <div class="row"><span>explain</span><span class="spk">🔊</span></div>
+        <div class="row"><span>abandon</span><span class="spk">🔊</span></div>
+        <div class="row"><span>take it easy</span><span class="spk">🔊</span></div>
+        <div class="row"><span>meticulous</span><span class="spk">🔊</span></div>
+        <div class="row small"><span>a blessing in disguise</span><span class="spk">🔊</span></div>
+        <div class="row"><span>clarify</span><span class="spk">🔊</span></div>
+      </div>
+      <div class="fab">＋</div>
+      <div class="bottomnav">
+        <div class="tab on"><div class="ic">🏠</div><div>首页</div></div>
+        <div class="tab"><div class="ic">👤</div><div>我的</div></div>
+      </div>
+    </div>
+    <div class="cap">首页 · 单词本</div>
+  </div>
+
+  <!-- 2. 查词 + AI 流式 -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="status"><span>13:21</span><span class="dots">5G &nbsp; 100%</span></div>
+      <div class="searchbar"><span class="q">meticulous</span><span class="btn">搜索</span></div>
+      <div class="wordhead"><span class="w">meticulous</span><span class="pill">🔊 读单词</span></div>
+      <div class="phon">/məˈtɪkjələs/</div>
+      <div class="meaning">adj. 一丝不苟的；极其仔细的</div>
+      <div class="card">
+        <div class="ct">AI 讲解</div>
+        <div class="ct2">AI 正在讲解…</div>
+        <div class="ai"><b>【重要程度】8.5/10</b> 雅思写作 Task 2 与口语 Part 3 的高频加分词，用来形容工作态度、研究方式非常地道。
+<b>【8 分搭配与近义】</b>meticulous attention to detail 对细节一丝不苟；meticulous planning 周密的计划；近义：thorough、painstaking、scrupulous
+<b>【作文例句】</b>Success in scientific research demands meticulous attention to detail, as even a minor oversight can invalidate years of work.
+<b>【口语例句】</b>My mum is incredibly meticulous — she plans every trip down to the last detail.
+<b>【高分例句】</b>He kept meticulous records of every experiment.<span class="cursor"></span></div>
+      </div>
+    </div>
+    <div class="cap">查词结果 · AI 讲解实时流式显示</div>
+  </div>
+
+  <!-- 3. 显词模式 -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="status"><span>13:24</span><span class="dots">5G &nbsp; 100%</span></div>
+      <div class="mtitle"><span class="menu">☰</span><span class="name">涛涛单词</span></div>
+      <div class="sub">共 128 个词条 · 显词模式：点单词发音并闪现中文</div>
+      <div class="list">
+        <div class="row"><span>a piece of cake</span><span class="spk">🔊</span></div>
+        <div class="row"><span>explain</span><span class="spk">🔊</span></div>
+        <div class="row zh"><span>vt. 放弃；抛弃</span><span class="spk">🔊</span></div>
+        <div class="row"><span>take it easy</span><span class="spk">🔊</span></div>
+        <div class="row"><span>meticulous</span><span class="spk">🔊</span></div>
+        <div class="row small"><span>a blessing in disguise</span><span class="spk">🔊</span></div>
+        <div class="row"><span>clarify</span><span class="spk">🔊</span></div>
+      </div>
+      <div class="fab">＋</div>
+      <div class="bottomnav">
+        <div class="tab on"><div class="ic">🏠</div><div>首页</div></div>
+        <div class="tab"><div class="ic">👤</div><div>我的</div></div>
+      </div>
+    </div>
+    <div class="cap">显词模式 · 点词发音 + 原地闪现中文</div>
+  </div>
+
+  <!-- 4. 我的统计 -->
+  <div class="wrap">
+    <div class="phone">
+      <div class="status"><span>13:30</span><span class="dots">5G &nbsp; 100%</span></div>
+      <div class="stitle">统计</div>
+      <div class="over">
+        <div class="h">概览</div>
+        <div class="grid">
+          <div class="cell"><div class="lb">今日学习&amp;复习</div><div class="val">12<span>词</span></div></div>
+          <div class="cell"><div class="lb">累计学习</div><div class="val">326<span>词</span></div></div>
+          <div class="cell"><div class="lb">今日总时长</div><div class="val">18<span>分钟</span></div></div>
+          <div class="cell"><div class="lb">累计时长</div><div class="val">540<span>分钟</span></div></div>
+        </div>
+      </div>
+      <div class="cal">
+        <div class="top"><span class="h">签到日历</span><span class="s">连续签到 6 天</span></div>
+        <div class="week">
+          <div class="d done"><span class="wd">MON</span><span class="num">23</span></div>
+          <div class="d done"><span class="wd">TUE</span><span class="num">24</span></div>
+          <div class="d done"><span class="wd">WED</span><span class="num">25</span></div>
+          <div class="d done"><span class="wd">THU</span><span class="num">26</span></div>
+          <div class="d done"><span class="wd">FRI</span><span class="num">27</span></div>
+          <div class="d"><span class="wd">SAT</span><span class="num">28</span></div>
+          <div class="d now done"><span class="wd">SUN</span><span class="num">今</span></div>
+        </div>
+      </div>
+      <div class="bottomnav" style="margin-top:auto">
+        <div class="tab"><div class="ic">🏠</div><div>首页</div></div>
+        <div class="tab on"><div class="ic">👤</div><div>我的</div></div>
+      </div>
+    </div>
+    <div class="cap">我的 · 学习统计与签到日历</div>
+  </div>
+
+</body>
+</html>

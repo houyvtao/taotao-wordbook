@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#121212</color>
+    <color name="searchBg">#2A2A33</color>
+    <color name="textPrimary">#ECECEC</color>
+    <color name="textBody">#CFCFD6</color>
+    <color name="textSecondary">#A0A0A8</color>
+    <color name="textHint">#7A7A85</color>
+    <color name="divider">#2E2E38</color>
+    <color name="primary">#7986CB</color>
+    <color name="primaryDark">#121212</color>
+    <color name="exampleBg">#2C2A45</color>
+    <color name="dangerText">#F09595</color>
+    <color name="dangerBg">#3A2226</color>
+    <color name="cardBg">#1C1C24</color>
+    <color name="formBg">#2A2A33</color>
+    <color name="synonymBg">#3A2F1D</color>
+    <color name="synonymText">#F5C4B3</color>
+</resources>
