@@ -1,7 +1,7 @@
 {
   "name": "taotao-wordbook-desktop",
   "productName": "涛涛单词",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "description": "涛涛单词 Windows 桌面版：与手机端云同步的极简背单词应用",
   "main": "main.js",
   "author": "houyvtao",
