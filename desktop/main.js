@@ -16,7 +16,7 @@ const syncLib = require('./lib/sync');
 const wordforms = require('./lib/wordforms');
 const QUOTES = require('./lib/quotes');
 
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.0.1';
 const APP_ID = 'com.houyvtao.taotaowordbook';
 const MAX_ADD_LENGTH = 200;
 const STUDY_TICK_MS = 10000;
