@@ -109,7 +109,7 @@
           <div class="search-home" id="searchHome">
             <div class="sec-label">最近搜过</div>
             <div class="chip-row" id="historyChips"></div>
-            <div class="search-tip">· 英文 → 中文：音标、释义、双语例句、单复数 / 词形变化、近义词、AI 讲解<br>· 中文 → 英文：给出常用英文候选，点一下看详解<br>· 在右侧点「收藏」就把词收进单词本，和手机同步</div>
+            <div class="search-tip">· 英文 → 中文：音标、释义、双语例句、单复数 / 词形变化、近义词、AI 讲解<br>· 中文 → 英文：输入中文就直接列出常用英文候选，点一下看详解<br>· 在右侧点「收藏」就把词收进单词本，和手机同步</div>
           </div>
           <div class="search-result hidden" id="searchResult"></div>
         </div>
@@ -192,6 +192,11 @@
       <button class="btn danger-solid" id="confirmOk">确定</button>
     </div>
   </div>
+</div>
+
+<!-- 单词列表右键菜单 -->
+<div id="rowMenu" class="context-menu hidden">
+  <button class="context-item danger" data-row-action="delete">学会了，删掉</button>
 </div>
 
 <div id="toasts"></div>
