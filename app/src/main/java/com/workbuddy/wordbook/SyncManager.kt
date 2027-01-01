@@ -50,7 +50,9 @@ data class SyncWord(
  */
 object SyncManager {
 
-    const val SYNC_URL = "https://dav.jianguoyun.com/dav/taotao-wordbook-sync.json"
+    // 坚果云第三方应用授权不能直接往 /dav/ 根目录写新文件（会返回 404 ObjectNotFound），
+    // 必须放在已授权文件夹里：用坚果云自带的「我的坚果云」目录（URL 编码形式）。
+    const val SYNC_URL = "https://dav.jianguoyun.com/dav/%E6%88%91%E7%9A%84%E5%9D%9A%E6%9E%9C%E4%BA%91/taotao-wordbook-sync.json"
     private const val PREF = "wordbook_sync"
     private const val KEY_USER = "webdav_user"
     private const val KEY_PASS = "webdav_pass"
@@ -434,6 +436,7 @@ object SyncManager {
                     resp.code == 401 || resp.code == 403 ->
                         throw SyncException("坚果云账号或应用密码不对（${resp.code}）")
                     resp.code == 429 -> throw SyncException("坚果云请求太频繁，过一会儿再试（429）")
+                    resp.code == 404 -> throw SyncException("上传到坚果云失败（404）：同步目录不存在或没有写入权限，请确认授权了「我的坚果云」文件夹")
                     resp.code >= 500 -> throw SyncException("坚果云服务器暂时不可用（${resp.code}）")
                     else -> throw SyncException("上传到云端失败（${resp.code}）")
                 }
