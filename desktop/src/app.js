@@ -174,7 +174,7 @@ function sortedWords() {
 }
 
 function wordsSignature() {
-  return JSON.stringify(S.words.map((w) => [w.key, w.word, w.phonetic, w.meaning, w.example, w.exampleZh, w.synonyms, w.forms, (w.aiNote || '').length, w.aiStatus, w.aiError || '', w.createdAt, w.updatedAt]));
+  return JSON.stringify(S.words.map((w) => [w.key, w.word, w.phonetic, w.meaning, w.example, w.exampleZh, w.synonyms, w.forms, (w.aiNote || '').length, w.aiStatus, w.aiError || '', w.aiRetryCount || 0, w.createdAt, w.updatedAt]));
 }
 
 function aiPillHtml(w) {
@@ -182,7 +182,7 @@ function aiPillHtml(w) {
     case 'generating': return `<span class="ai-pill generating"><i class="pdot"></i>AI 生成中</span>`;
     case 'queued': return `<span class="ai-pill queued">排队中</span>`;
     case 'pending': return `<span class="ai-pill queued">准备中</span>`;
-    case 'error': return `<span class="ai-pill error" title="${esc(w.aiError || '')}">待重试</span>`;
+    case 'error': return `<span class="ai-pill error" title="${esc((w.aiError || '') + ((w.aiRetryCount || 0) > 0 ? '（正在自动重试）' : ''))}">${(w.aiRetryCount || 0) > 0 ? '自动重试中' : '待重试'}</span>`;
     case 'done': return `<span class="ai-pill done">AI ✓</span>`;
     case 'nokey': return `<span class="ai-pill">未配 AI</span>`;
     default: return '';
@@ -350,8 +350,11 @@ function detailAiHtml(w) {
   } else if (st === 'queued' || st === 'pending') {
     body = `<div class="ai-status-line"><span class="pdot"></span>已排队，前一个讲完马上开始…</div>`;
   } else if (st === 'error') {
+    const rc = w.aiRetryCount || 0;
     body = `<div class="ai-status-line error">${esc(w.aiError || '生成失败')}</div>
-      <div class="placeholder-text" style="margin-top:6px">点右上角「重新生成」再试一次。</div>`;
+      <div class="placeholder-text" style="margin-top:6px">${rc > 0
+        ? `正在自动重试（第 ${rc} 次），不用管它，成功后会自动保存；也可以点右上角「重新生成」马上再试。`
+        : '点右上角「重新生成」再试一次。'}</div>`;
   } else if (st === 'nokey') {
     body = `<div class="placeholder-text link" data-open-settings>还没有配置 AI 讲解 → 点这里去设置里填一个免费的智谱 API Key</div>`;
   } else if (w.aiNote) {
@@ -682,7 +685,9 @@ function searchAiCardHtml() {
   } else if (a.status === 'nokey') {
     body = `<div class="placeholder-text link" data-action="open-settings-ai">还没有配置 AI 讲解 → 点这里去设置里填一个免费的智谱 API Key</div>`;
   } else if (a.status === 'error') {
+    const auto = (a.retryCount || 0) > 0 && isSearchAiRetryable(a.error);
     body = `<div class="ai-status-line error">${esc(a.error || '生成失败')}</div>
+      ${auto ? `<div class="placeholder-text" style="margin-top:6px">正在自动重试（第 ${a.retryCount} 次），不用管它，成功后会自动保存；也可以点下面按钮马上再试。</div>` : ''}
       <div style="margin-top:8px"><button class="btn small" data-action="retry-ai">${I.refresh}重试</button></div>`;
   } else {
     body = `<div class="ai-status-line">准备中…</div>`;
@@ -707,8 +712,23 @@ function refreshSearchAiCard() {
   }
 }
 
-async function requestSearchAi(reqId, force) {
-  searchState.ai = { status: 'streaming', text: '', error: '', saved: false };
+let searchAiRetryTimer = null;
+const SEARCH_AI_RETRY_DELAYS = [2000, 4000, 7000, 11000, 15000, 20000];
+
+function isSearchAiRetryable(error) {
+  const s = String(error || '');
+  if (!s) return true;
+  if (/API Key|余额不足|还没(有)?填|还没有配置|已取消/.test(s)) return false;
+  return true;
+}
+
+function clearSearchAiRetryTimer() {
+  if (searchAiRetryTimer) { clearTimeout(searchAiRetryTimer); searchAiRetryTimer = null; }
+}
+
+async function requestSearchAi(reqId, force, autoCount = 0) {
+  clearSearchAiRetryTimer();
+  searchState.ai = { status: 'streaming', text: '', error: '', saved: false, retryCount: autoCount };
   refreshSearchAiCard();
   let res;
   try {
@@ -724,13 +744,24 @@ async function requestSearchAi(reqId, force) {
   }
   if (reqId !== searchState.reqId) return;
   if (res && res.ok) {
-    searchState.ai = { status: 'done', text: res.text || '', error: '', saved: !!res.saved };
+    searchState.ai = { status: 'done', text: res.text || '', error: '', saved: !!res.saved, retryCount: 0 };
   } else if (res && res.aborted) {
-    searchState.ai = { status: 'error', text: '', error: '已取消', saved: false };
+    searchState.ai = { status: 'error', text: '', error: '已取消', saved: false, retryCount: 0 };
   } else if (res && res.error === 'NO_KEY') {
-    searchState.ai = { status: 'nokey', text: '', error: '', saved: false };
+    searchState.ai = { status: 'nokey', text: '', error: '', saved: false, retryCount: 0 };
   } else {
-    searchState.ai = { status: 'error', text: '', error: (res && res.error) || '生成失败', saved: false };
+    const errMsg = (res && res.error) || '生成失败';
+    let nextCount = autoCount;
+    if (isSearchAiRetryable(errMsg)) {
+      // 免费模型 429 / 网络抖动：自动退避一直重试，不用手点
+      nextCount = autoCount + 1;
+      const delay = SEARCH_AI_RETRY_DELAYS[Math.min(nextCount - 1, SEARCH_AI_RETRY_DELAYS.length - 1)];
+      searchAiRetryTimer = setTimeout(() => {
+        searchAiRetryTimer = null;
+        if (reqId === searchState.reqId && searchOpen) requestSearchAi(reqId, force, nextCount);
+      }, delay);
+    }
+    searchState.ai = { status: 'error', text: '', error: errMsg, saved: false, retryCount: nextCount };
   }
   refreshSearchAiCard();
 }
@@ -1327,7 +1358,7 @@ function onAiError(payload) {
   if (!payload) return;
   partialAi.delete(payload.key);
   const w = S.words.find((x) => x.key === payload.key);
-  if (w) { w.aiStatus = 'error'; w.aiError = payload.error || '生成失败'; }
+  if (w) { w.aiStatus = 'error'; w.aiError = payload.error || '生成失败'; if (payload.retryCount != null) w.aiRetryCount = payload.retryCount; }
   if (!searchOpen && selectedKey === payload.key) renderDetail();
 }
 
