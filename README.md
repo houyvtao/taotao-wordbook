@@ -112,6 +112,8 @@
 4. 安装后打开「涛涛单词」，就可以开始用了。后续版本直接在 App 左侧菜单「检查更新」即可升级，覆盖安装不会丢单词本。
 
 > 也可以直接下载仓库中提供的最新版 APK：见分享页。APK 不放进仓库，避免仓库体积过大。
+>
+> GitHub Releases 备用下载（v4.0.0）：<https://github.com/houyvtao/taotao-wordbook/releases/download/v4.0.0/taotao-wordbook-v4.0.0.apk>
 
 ### 方式二：从源码构建
 
