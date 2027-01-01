@@ -11,7 +11,9 @@
  * }
  */
 
-const SYNC_URL = 'https://dav.jianguoyun.com/dav/taotao-wordbook-sync.json';
+// 坚果云第三方应用授权不能直接往 /dav/ 根目录写新文件（会返回 404 ObjectNotFound），
+// 必须放在已授权的文件夹里，默认用坚果云自带的「我的坚果云」目录。
+const SYNC_URL = 'https://dav.jianguoyun.com/dav/我的坚果云/taotao-wordbook-sync.json';
 const FIELDS = ['phonetic', 'meaning', 'example', 'exampleZh', 'synonyms', 'forms', 'aiNote'];
 
 const keyOf = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -193,6 +195,7 @@ async function webdavPut(user, pass, doc, url = SYNC_URL) {
   }, 30000);
   if (res.status === 401) throw new Error('坚果云账号或应用密码不对（401）');
   if (res.status === 403) throw new Error('坚果云拒绝访问（403），请确认账号与应用密码');
+  if (res.status === 404) throw new Error('上传到坚果云失败（404）：同步目录不存在或没有写入权限，请确认坚果云授权了「我的坚果云」文件夹');
   if (!res.ok) throw new Error(`上传到坚果云失败（${res.status}）`);
   return true;
 }
