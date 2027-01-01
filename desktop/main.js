@@ -16,13 +16,12 @@ const syncLib = require('./lib/sync');
 const wordforms = require('./lib/wordforms');
 const QUOTES = require('./lib/quotes');
 
-const APP_VERSION = '4.0.4';
-const APP_ID = 'com.houyvtao.taotaowordbook.v2';
+const APP_VERSION = '4.0.5';
 const MAX_ADD_LENGTH = 200;
 const STUDY_TICK_MS = 10000;
 const SYNC_URL = process.env.TAOTAO_SYNC_URL || syncLib.SYNC_URL;
 
-app.setAppUserModelId(APP_ID);
+// Windows 任务栏直接使用 exe 内嵌的猴子图标和版本信息里的“涛涛单词”名称，不再设置自定义 AppUserModelID
 // 数据目录固定成 ASCII 路径：%APPDATA%\taotao-wordbook\data.json
 app.setPath('userData', path.join(app.getPath('appData'), 'taotao-wordbook'));
 
