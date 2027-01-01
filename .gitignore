@@ -16,6 +16,15 @@ local.properties
 *.jks
 *.keystore
 
+# Windows 桌面端（Electron 依赖与本地调试产物）
+desktop/node_modules/
+desktop/devtools/
+desktop/run*.log
+desktop/test-lib.cjs
+desktop/dist/
+desktop/out/
+desktop/release/
+
 # 系统文件
 .DS_Store
 Thumbs.db

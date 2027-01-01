@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: https:; media-src https: data: file:; connect-src https: http:; font-src 'self' file: data:">
+  <title>涛涛单词</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- 左侧栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="../assets/icon.png" alt="涛涛单词">
+      <div class="brand-text">
+        <strong>涛涛单词</strong>
+        <span>TAOTAO WORDBOOK</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="words">
+        <svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2z"/><path d="M12 6.5v13"/></svg>
+        <span>单词本</span>
+        <span class="nav-count" id="navWordCount"></span>
+      </button>
+      <button class="nav-item" data-view="stats">
+        <svg viewBox="0 0 24 24"><path d="M5 20V11"/><path d="M12 20V4"/><path d="M19 20v-6"/><path d="M3 20h18"/></svg>
+        <span>统计</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="sync-chip" id="syncChip" title="点击立即同步">
+        <i class="dot" id="syncDot"></i><span id="syncChipText">云同步未设置</span>
+      </button>
+      <button class="nav-item" id="btnSettings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span>设置</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main class="main">
+    <!-- 界面一：单词本 -->
+    <section class="view active" id="viewWords">
+      <div class="words-layout" id="wordsLayout">
+        <div class="words-main">
+          <header class="topbar">
+            <div class="topbar-title">
+              <h1>单词本</h1>
+              <span class="muted" id="wordCountText">共 0 个词</span>
+            </div>
+            <div class="topbar-actions">
+              <select id="sortSelect" class="select" title="排序方式">
+                <option value="time_desc">最新添加</option>
+                <option value="time_asc">最早添加</option>
+                <option value="alpha_asc">字母 A → Z</option>
+              </select>
+              <button class="search-btn" id="btnSearch">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+                <span>搜索</span>
+                <kbd>Ctrl K</kbd>
+              </button>
+            </div>
+          </header>
+
+          <div class="wordlist" id="wordList"></div>
+
+          <div class="empty-state hidden" id="emptyState">
+            <div class="empty-emoji">📝</div>
+            <div class="empty-title">单词本还是空的</div>
+            <div class="empty-desc">在最下面输入一个单词或短句，按 <b>Enter</b> 记下来；<br>也可以在任何软件里选中文字，按 <kbd id="hotkeyHint">Ctrl+Shift+Z</kbd> 划词收录。</div>
+          </div>
+
+          <footer class="addbar">
+            <span class="addbar-plus">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <input id="addInput" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="输入单词、短语或句子，按 Enter 记下…">
+            <span class="addbar-hint">按 Enter 添加</span>
+          </footer>
+        </div>
+
+        <aside class="detail-panel" id="detailPanel" aria-hidden="true">
+          <div class="detail-inner" id="detailInner"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 界面二：统计 -->
+    <section class="view" id="viewStats">
+      <div class="stats-scroll" id="statsScroll"></div>
+    </section>
+
+    <!-- 搜索浮层 -->
+    <section class="search-view" id="viewSearch">
+      <header class="search-bar-wrap">
+        <button class="icon-btn" id="searchBack" title="返回 (Esc)">
+          <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+        </button>
+        <input id="searchInput" type="text" autocomplete="off" spellcheck="false" placeholder="输入英文查中文，输入中文查英文…">
+        <button class="btn primary" id="searchGo">查一下</button>
+      </header>
+      <div class="search-body" id="searchBody">
+        <div class="search-inner">
+          <div class="suggest-panel hidden" id="suggestPanel"></div>
+          <div class="search-home" id="searchHome">
+            <div class="sec-label">最近搜过</div>
+            <div class="chip-row" id="historyChips"></div>
+            <div class="search-tip">· 英文 → 中文：音标、释义、双语例句、单复数 / 词形变化、近义词、AI 讲解<br>· 中文 → 英文：给出常用英文候选，点一下看详解<br>· 在右侧点「收藏」就把词收进单词本，和手机同步</div>
+          </div>
+          <div class="search-result hidden" id="searchResult"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 设置弹窗 -->
+<div id="settingsOverlay" class="overlay hidden">
+  <div class="settings-card">
+    <div class="settings-head">
+      <h2>设置</h2>
+      <button class="icon-btn" id="settingsClose" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="settings-body">
+      <section class="set-section">
+        <h3>AI 讲解</h3>
+        <p class="set-desc">单词一收下就在后台自动排队生成讲解：出一点显示一点，生成完自动保存并同步到手机。删词会把讲解连同后台任务一起清掉。API Key 只保存在这台电脑上。</p>
+        <div class="preset-row" id="aiPresets"></div>
+        <p class="set-note" id="aiPresetNote"></p>
+        <label class="field"><span>接口地址（Base URL）</span><input id="aiBase" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span>模型名</span><input id="aiModel" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span>API Key</span><input id="aiKey" type="password" spellcheck="false" autocomplete="off"></label>
+        <div class="field-actions">
+          <button class="btn primary" id="aiSave">保存 AI 设置</button>
+          <span class="save-hint" id="aiSaveHint"></span>
+        </div>
+      </section>
+
+      <section class="set-section">
+        <h3>云同步（坚果云 WebDAV）</h3>
+        <p class="set-desc">电脑和手机共用同一个单词本：新增、修改、删除、AI 讲解、学习统计都会互相同步。打开软件、改完内容、每隔 5 分钟和手动点同步时会自动同步；不需要实时连网。</p>
+        <label class="field"><span>坚果云账号（注册邮箱）</span><input id="wdUser" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span>应用密码</span><input id="wdPass" type="password" spellcheck="false" autocomplete="off"></label>
+        <p class="set-note">应用密码不是登录密码：在坚果云网页版「账户信息 → 安全选项 → 第三方应用管理」里添加一个应用（比如取名 taotao），把生成的密码填到这里。手机端填同一套账号和密码。</p>
+        <div class="field-actions">
+          <button class="btn primary" id="wdSave">保存并同步</button>
+          <button class="btn" id="wdSyncNow">立即同步</button>
+          <span class="save-hint" id="wdHint"></span>
+        </div>
+      </section>
+
+      <section class="set-section">
+        <h3>通用</h3>
+        <div class="row-field">
+          <span>主题</span>
+          <div class="seg" id="themeSeg">
+            <button data-theme="system">跟随系统</button>
+            <button data-theme="light">浅色</button>
+            <button data-theme="dark">深色</button>
+          </div>
+        </div>
+        <div class="row-field">
+          <span>划词收录快捷键</span>
+          <div class="hotkey-box">
+            <kbd id="hotkeyShow">Ctrl+Shift+Z</kbd>
+            <button class="btn small" id="hotkeyChange">修改</button>
+          </div>
+        </div>
+        <p class="set-note" id="hotkeyNote">在任何软件里选中单词或短句，按一下快捷键就自动复制并收进单词本（最多 200 个字符）。Ctrl+Shift+Z 在部分软件里是「重做」，如果被占用，这里会提示你换一个。</p>
+      </section>
+
+      <section class="set-section">
+        <h3>关于</h3>
+        <p class="set-note" id="aboutText">涛涛单词 v4.0.0 · 数据保存在本机，通过坚果云和手机端互通。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 确认框 -->
+<div id="confirmOverlay" class="overlay hidden">
+  <div class="confirm-card">
+    <div class="confirm-text" id="confirmText"></div>
+    <div class="confirm-actions">
+      <button class="btn" id="confirmCancel">取消</button>
+      <button class="btn danger-solid" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

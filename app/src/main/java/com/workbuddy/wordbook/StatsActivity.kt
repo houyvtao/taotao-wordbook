@@ -29,6 +29,11 @@ class StatsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render()
+        // 进统计页顺手和电脑端对一次，学习时长和签到日历才是最新的
+        SyncManager.syncAsync(this, "auto") { _, _ ->
+            if (isFinishing || isDestroyed) return@syncAsync
+            render()
+        }
     }
 
     private fun render() {

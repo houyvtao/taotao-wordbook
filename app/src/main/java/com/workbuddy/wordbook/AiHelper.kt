@@ -6,6 +6,7 @@ import android.content.Context
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -20,9 +21,10 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * AI 单词讲解（OpenAI 兼容接口，v3.4 起默认用 DeepSeek deepseek-flash，速度快）：
- * - DeepSeek deepseek-flash：国内最快一档，约 200 tokens/秒，按量计费很便宜
+ * AI 单词讲解（OpenAI 兼容接口，v4.0 起默认用智谱 GLM 免费模型 glm-4.7-flash）：
+ * - 智谱 GLM-4.7-Flash：免费，注册即用，速度够快（默认）
  * - 硅基流动 SiliconFlow：9B 及以下小模型永久免费，免费池较慢（备用）
+ * - DeepSeek：按量计费，想要更高质量可以自己换
  * API Key 只存在本机 SharedPreferences。
  */
 object AiHelper {
@@ -31,9 +33,9 @@ object AiHelper {
     private const val KEY_API = "ai_deepseek_key"
     private const val KEY_MODEL = "ai_deepseek_model"
     private const val KEY_BASE = "ai_base_url"
-    private const val KEY_MIGRATED = "ai_provider_deepseek_v2_migrated"
-    private const val DEFAULT_MODEL = "deepseek-flash"
-    const val DEFAULT_BASE = "https://api.deepseek.com"
+    private const val KEY_MIGRATED = "ai_provider_zhipu_v1_migrated"
+    private const val DEFAULT_MODEL = "glm-4.7-flash"
+    const val DEFAULT_BASE = "https://open.bigmodel.cn/api/paas/v4"
 
     data class Preset(
         val label: String,
@@ -44,16 +46,22 @@ object AiHelper {
 
     val PRESETS = listOf(
         Preset(
-            label = "DeepSeek（推荐）",
-            base = "https://api.deepseek.com",
-            model = "deepseek-flash",
-            note = "国内最快一档；按量计费很便宜：讲 1000 个单词约 1 元。去 platform.deepseek.com 充值并创建 API Key"
+            label = "智谱 GLM（免费）",
+            base = "https://open.bigmodel.cn/api/paas/v4",
+            model = "glm-4.7-flash",
+            note = "GLM-4.7-Flash 免费：去 bigmodel.cn 注册登录 → 控制台 → API Keys → 新建，把 Key 粘贴到下面即可"
         ),
         Preset(
             label = "硅基流动（免费不限量）",
             base = "https://api.siliconflow.cn/v1",
             model = "Qwen/Qwen3-8B",
             note = "9B 以下开源模型永久免费不限量，但免费池较慢：去 cloud.siliconflow.cn 注册创建 API Key"
+        ),
+        Preset(
+            label = "DeepSeek（付费）",
+            base = "https://api.deepseek.com",
+            model = "deepseek-flash",
+            note = "国内最快一档；按量计费很便宜：讲 1000 个单词约 1 元。去 platform.deepseek.com 充值并创建 API Key"
         )
     )
 
@@ -90,8 +98,8 @@ object AiHelper {
     fun hasKey(c: Context): Boolean = apiKey(c).isNotBlank()
 
     /**
-     * 一次性迁移：v3.3 用的硅基流动免费模型速度慢，统一换回 DeepSeek deepseek-flash，
-     * 并清掉旧厂商的 Key，让升级后第一次用 AI 时弹窗填 DeepSeek 的 Key。
+     * 一次性迁移：v3.9 及以前用的是 DeepSeek / 硅基流动，v4.0 统一换成免费的智谱 GLM-4.7-Flash，
+     * 并清掉旧厂商的 Key，让升级后第一次用 AI 时弹窗填智谱的 Key。
      */
     fun ensureMigrated(c: Context) {
         val p = prefs(c)
@@ -232,6 +240,10 @@ object AiHelper {
                 ) {
                     put("enable_thinking", false)
                 }
+                // 智谱 GLM-4.7 系列默认也会先"思考"，关掉直接出讲解，快很多
+                if (baseUrl(c).contains("bigmodel.cn", ignoreCase = true)) {
+                    put("thinking", JSONObject().put("type", "disabled"))
+                }
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
@@ -323,7 +335,7 @@ object AiHelper {
             setPadding(dp(20), dp(8), dp(20), 0)
         }
         val tip = TextView(activity).apply {
-            text = "默认 DeepSeek deepseek-flash：去 platform.deepseek.com 充值并创建 API Key，粘贴到下面即可；Key 只保存在这台手机上，填一次就行。"
+            text = "默认智谱 GLM-4.7-Flash（免费）：去 bigmodel.cn 注册登录 → 控制台 → API Keys → 新建，粘贴到下面即可；Key 只保存在这台手机上，填一次就行。"
             textSize = 12f
             setTextColor(activity.getColor(R.color.textHint))
         }
@@ -346,7 +358,7 @@ object AiHelper {
             setSelection(text.length)
         }
         val modelInput = EditText(activity).apply {
-            hint = "模型名，例如 deepseek-flash"
+            hint = "模型名，例如 glm-4.7-flash"
             inputType = InputType.TYPE_CLASS_TEXT
             textSize = 14f
             setText(model(activity))
@@ -385,8 +397,14 @@ object AiHelper {
         presetTip.text = PRESETS.firstOrNull { it.base.trimEnd('/') == currentBase }?.note
             ?: "自定义：任何兼容 OpenAI 的接口都可以"
 
+        // 三个预设横着放，窄屏放不下可以左右滑
+        val presetScroll = HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(presetRow)
+        }
+
         box.addView(tip)
-        box.addView(presetRow)
+        box.addView(presetScroll)
         box.addView(presetTip)
         box.addView(baseInput)
         box.addView(keyInput)

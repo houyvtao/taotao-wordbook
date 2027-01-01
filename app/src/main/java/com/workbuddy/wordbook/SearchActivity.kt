@@ -19,6 +19,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 全屏查词页：顶部搜索框自动弹键盘，下方最近查过，
@@ -466,6 +468,8 @@ class SearchActivity : AppCompatActivity() {
                 if (db.getByWord(word) != null) {
                     withContext(Dispatchers.IO) { db.saveAiNote(word, reply.text) }
                     tip.text = "已保存 · 由 AI 生成"
+                    // 手机端刚生成的讲解也传上云，电脑端就能直接看到
+                    SyncManager.syncAsync(applicationContext, "change")
                 }
             } else {
                 textAi.text = reply.text
@@ -498,10 +502,14 @@ class SearchActivity : AppCompatActivity() {
             Thread {
                 db.getByWord(word)?.let { db.delete(it.id) }
                 AiHelper.forget(word)
+                SyncManager.syncAsync(applicationContext, "change")
             }.start()
             updateStar(false)
             Toast.makeText(this, "已取消收藏", Toast.LENGTH_SHORT).show()
         } else {
+            // 词形变化跟着单词一起存：详情页直接用，还能同步给电脑端
+            val forms = if (entry.forms.isNotEmpty()) entry.forms
+            else WordForms.forWord(word, entry.posTags)
             val ok = db.insert(
                 word = word,
                 phonetic = entry.phonetic,
@@ -515,12 +523,28 @@ class SearchActivity : AppCompatActivity() {
                 example = entry.example,
                 exampleZh = entry.exampleZh,
                 synonyms = entry.synonyms.joinToString(","),
-                aiNote = currentAiNote
+                aiNote = currentAiNote,
+                forms = formsToJson(forms)
             )
             updateStar(ok)
+            if (ok) {
+                // 收藏前 AI 已经讲完的话，提示语从"收藏后保存"换成"已保存"
+                if (currentAiNote.isNotBlank() && AiHelper.isFreshNote(currentAiNote)) {
+                    findViewById<TextView>(R.id.textAiTipSearch).text = "已保存 · 由 AI 生成"
+                }
+                SyncManager.syncAsync(applicationContext, "change")
+            }
             Toast.makeText(this, if (ok) "收藏成功，可在首页单词本查看"
             else "收藏失败，请重试", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** 词形变化转成 JSON 字符串存库：[{"label":"复数","word":"..."}] */
+    private fun formsToJson(forms: List<WordForms.Form>): String {
+        if (forms.isEmpty()) return ""
+        val arr = JSONArray()
+        for (f in forms) arr.put(JSONObject().put("label", f.label).put("word", f.word))
+        return arr.toString()
     }
 
     private fun updateStar(on: Boolean) {

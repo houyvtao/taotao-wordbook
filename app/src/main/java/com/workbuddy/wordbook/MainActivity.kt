@@ -146,8 +146,25 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.rowAbout).setOnClickListener { showAbout() }
 
+        // 云同步：点一下弹出坚果云账号设置 / 立即同步
+        findViewById<View>(R.id.rowSync).setOnClickListener {
+            drawerLayout.closeDrawers()
+            // 同步完成回调在主线程：列表和抽屉状态一起刷新（电脑端删掉的词立刻消失）
+            SyncManager.showConfigDialog(this) {
+                if (isFinishing || isDestroyed) return@showConfigDialog
+                refreshList()
+                updateSyncHint()
+            }
+        }
+        updateSyncHint()
+
         findViewById<TextView>(R.id.textDrawerVersion).text =
-            "涛涛单词 v${versionName()} · 更多功能正在开发中"
+            "涛涛单词 v${versionName()}"
+    }
+
+    private fun updateSyncHint() {
+        val hint = findViewById<TextView>(R.id.textSyncHint) ?: return
+        hint.text = SyncManager.statusText(this)
     }
 
     /** 跟随系统时，手动深色开关置灰 */
@@ -171,7 +188,7 @@ class MainActivity : AppCompatActivity() {
                 "版本 v${versionName()}\n\n" +
                         "一个干干净净的单词本：查词、收藏、复习，没有广告和多余的东西。\n\n" +
                         "查词数据来自在线词典，发音为真人录音，断网时自动改用系统语音。\n" +
-                        "单词只存在这台手机上，卸载 App 才会清除。"
+                        "单词默认存在这台手机上；在左侧抽屉「云同步」里填坚果云账号后，会和电脑端的涛涛单词自动合并同步。"
             )
             .setPositiveButton("知道了", null)
             .show()
@@ -180,6 +197,13 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshList()
+        updateSyncHint()
+        // 回首页顺手和电脑端对一次；同步完如果列表有变化自动刷新
+        SyncManager.syncAsync(this, "auto") { _, _ ->
+            if (isFinishing || isDestroyed) return@syncAsync
+            refreshList()
+            updateSyncHint()
+        }
     }
 
     private fun refreshList() {
@@ -323,7 +347,14 @@ class MainActivity : AppCompatActivity() {
                             runOnUiThread {
                                 if (isFinishing || isDestroyed) return@runOnUiThread
                                 refreshList()
+                                updateSyncHint()
                                 Toast.makeText(this@MainActivity, "已删除", Toast.LENGTH_SHORT).show()
+                            }
+                            // 把删除同步给电脑端；同步回来如果还有别的变化再刷一次
+                            SyncManager.syncAsync(applicationContext, "change") { _, _ ->
+                                if (isFinishing || isDestroyed) return@syncAsync
+                                refreshList()
+                                updateSyncHint()
                             }
                         }.start()
                     }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -98,14 +99,22 @@ class WordDetailActivity : AppCompatActivity() {
             AiHelper.maybePromptConfig(this) { startAiExplain(w, textAiResult, btnAi, textAiTip) }
         }
 
-        // 词形：从已保存的释义里提取词性
-        val posTags = mutableSetOf<String>()
-        if (w.meaning.contains("noun.")) posTags.add("noun")
-        if (w.meaning.contains("verb.")) posTags.add("verb")
-        if (w.meaning.contains("adjective.")) posTags.add("adjective")
+        // 词形：优先用收藏时存下的词形变化（手机存的、电脑端同步来的都在这）；
+        // 老数据没存过，就从释义里的词性前缀现场推算
         val layoutForms = findViewById<FlowLayout>(R.id.layoutForms)
         val layoutFormsCard = findViewById<View>(R.id.layoutFormsCard)
-        val forms = WordForms.forWord(w.word, posTags)
+        val forms = parseStoredForms(w.forms).ifEmpty {
+            val posTags = mutableSetOf<String>()
+            for (line in w.meaning.split("\n")) {
+                val t = line.trim().lowercase()
+                if (t.startsWith("n.") || t.contains("noun.")) posTags.add("noun")
+                if (t.startsWith("v.") || t.startsWith("vt.") || t.startsWith("vi.") ||
+                    t.startsWith("vt&vi.") || t.contains("verb.")
+                ) posTags.add("verb")
+                if (t.startsWith("adj.") || t.contains("adjective.")) posTags.add("adjective")
+            }
+            WordForms.forWord(w.word, posTags)
+        }
         layoutForms.removeAllViews()
         layoutFormsCard.visibility = if (forms.isEmpty()) View.GONE else View.VISIBLE
         for (f in forms) {
@@ -139,6 +148,8 @@ class WordDetailActivity : AppCompatActivity() {
                     // 删完再返回，保证回到单词本时刷新出的列表里已经没有这个词
                     Thread {
                         db.delete(w.id)
+                        // 把删除同步给电脑端
+                        SyncManager.syncAsync(applicationContext, "change")
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
                             Toast.makeText(this, "已删除", Toast.LENGTH_SHORT).show()
@@ -194,7 +205,11 @@ class WordDetailActivity : AppCompatActivity() {
                 textAiResult.visibility = View.VISIBLE
                 textAiTip.text = "已保存 · 由 AI 生成"
                 // 跟着单词一起存进本地数据库：下次点开直接显示，删词时一起清掉
-                Thread { db.saveAiNote(w.word, reply.text) }.start()
+                Thread {
+                    db.saveAiNote(w.word, reply.text)
+                    // 手机端生成的讲解也传上云，电脑端马上能同步到
+                    SyncManager.syncAsync(applicationContext, "change")
+                }.start()
             } else if (w.aiNote.isNotBlank()) {
                 // 生成失败就保留上次保存的讲解
                 textAiResult.setTextColor(getColor(R.color.textBody))
@@ -206,6 +221,24 @@ class WordDetailActivity : AppCompatActivity() {
                 textAiResult.text = reply.text
                 textAiTip.text = "AI 讲解未生成"
             }
+        }
+    }
+
+    /** 解析收藏时存下的词形变化 JSON：[{"label":"复数","word":"..."}]，格式不对就返回空列表 */
+    private fun parseStoredForms(raw: String): List<WordForms.Form> {
+        if (raw.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val out = ArrayList<WordForms.Form>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val label = o.optString("label", "")
+                val word = o.optString("word", "")
+                if (label.isNotBlank() && word.isNotBlank()) out.add(WordForms.Form(label, word))
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 

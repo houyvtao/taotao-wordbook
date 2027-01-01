@@ -1,8 +1,8 @@
 # 涛涛单词（Taotao Wordbook）
 
-一个极简、无广告、纯本地的安卓背单词 / 查词应用。首页就是单词本，支持单词、短语和整句；查词结果可以一键收藏，配合真人发音、显词模式和按雅思 8 分标准生成的 AI 讲解，适合备考雅思以及日常积累地道表达。
+一个极简、无广告的安卓 + Windows 桌面双端背单词 / 查词应用。单词本首页支持单词、短语和整句；查词结果可以一键收藏，配合真人发音、显词模式和按雅思 8 分标准生成的 AI 讲解，适合备考雅思以及日常积累地道表达。电脑和手机可以各记各的，再通过一个免费的坚果云 WebDAV 文件合成同一个单词本。
 
-> 大小约 5.5 MB · 最低 Android 8.0（API 26）· 无需注册账号 · 无广告 · 数据全部保存在手机本地
+> 安卓端约 6.4 MB · 最低 Android 8.0（API 26）· Windows 桌面端（Electron）· 数据默认保存在本地，云同步为可选项 · 无广告
 
 ![界面预览](docs/preview.png)
 
@@ -63,7 +63,27 @@
   - 【易错提醒】常见中式英语或误用提醒。
 - 中文查英文的 AI 解析同步使用同一标准：【重要程度】+【推荐表达】+【作文例句】【口语例句】【高分例句】。
 - **跟着单词保存**：生成完自动存进本地数据库，下次打开直接显示、不重复扣费；删掉单词时讲解一起清除；旧版格式的讲解会自动按新格式重讲。
-- 默认使用 **DeepSeek `deepseek-flash`**（速度快、按量计费很便宜），首次使用时在 App 内粘贴一次 API Key 即可；也内置了「硅基流动」免费模型预设与自定义 OpenAI 兼容接口。
+- 默认使用 **智谱 GLM `glm-4.7-flash`**（免费模型，速度快），新装首次用到 AI 时会自动弹出配置窗口，粘贴一次智谱 API Key 即可；也内置了「硅基流动」免费模型预设、DeepSeek（付费）和自定义 OpenAI 兼容接口。旧版留下的 DeepSeek 配置会自动迁移成智谱默认值，重新填一次智谱 Key 就行。
+
+### 云同步（可选，坚果云 WebDAV）
+
+- **一个单词本**：手机和电脑不再分「本地词」「手机来的词」，所有词条都在同一个列表里，不分来源、按时间或字母排序。
+- **怎么配**：手机端左侧抽屉 →「云同步」；电脑端左下角「云同步未设置 · 点此配置」。两边各填一次**坚果云账号 + 应用密码**（不是登录密码，到坚果云网页版「账户信息 → 安全选项 → 第三方应用管理」里生成），账号密码只保存在本机。
+- **同步时机**：打开手机 / 电脑回到前台、增删改词条后、手机端每 5 分钟、电脑端每 5 分钟，以及随时手动点「立即同步」。不要求实时，连上 WiFi 刷新一下就同步好。
+- **合并规则**：云端只存一个文件 `taotao-wordbook-sync.json`；同一个词以修改时间较新的版本为准；任何一端删除都会留下墓碑记录，另一端同步后跟着消失（不会把删掉的词又带回来）；手机和电脑各自学习过的词数会取并集、同一天的时长按设备取大值再相加，所以两边都能看到完整签到记录和总时长。
+- **AI 讲解跟着词走**：AI 讲解生成完自动保存并随单词同步到另一端；删词时墓碑会清空讲解内容，各端同步后也一样删掉。
+- **后台流式生成**：全新记录或同步来的词，AI 讲解都在后台排队自动跑，边生成边保存，不要求实时同步，也不用手动点。
+
+### Windows 桌面版（`desktop/`）
+
+- **单词本**：一个界面，左栏「单词本 / 统计 / 设置」，中间是统一单词列表，顶部可按最新添加 / 最早 / 字母排序；底部常驻一条像 Microsoft To Do 的输入栏，输入单词、短语或短句后直接按 `Enter` 记下；右上角搜索框（`Ctrl+K`）可以查词并直接星标收藏。
+- **右侧详情**：点任意词条，释义、音标、例句、词形变化、近义词和 AI 讲解从右侧滑出，和手机端内容一致。
+- **划词收录**：在任意软件里选中文字按 `Ctrl+Shift+Z`，自动复制选中内容收进单词本（可在设置里改快捷键，被占用时自动退到 `Ctrl+Alt+Z`），后台自动查词典并生成 AI 讲解。
+- **划词不打断**：收录成功只弹系统通知；窗口关闭时最小化到系统托盘，快捷键继续有效，双击托盘图标或再次打开桌面快捷方式即可唤出窗口。
+- **统计**：侧栏「统计」查看今日 / 累计学习词数、时长和签到日历，与手机端同步合并。
+- **每日名言**：侧栏底部每条名言都配中文翻译和作者，每次打开软件都会换一句，可点击切换。
+- **AI 讲解**：和手机端一样默认智谱 GLM-4.7-Flash 免费模型，设置里可切预设或自定义 OpenAI 兼容接口，后台队列流式生成、出一点存一点。
+- **数据位置**：`%APPDATA%\taotao-wordbook\data.json`；卸载或重装前想保留数据备份这个文件即可。
 
 ### 学习统计（底部「我的」）
 
@@ -75,7 +95,7 @@
 ### 外观与其他
 
 - 暗色模式：默认跟随系统自动切换，也可在左侧抽屉手动指定；所有页面颜色自适应。
-- 左侧抽屉：跟随系统 / 深色模式 / 显词模式 / 检查更新 / 关于。
+- 左侧抽屉：跟随系统 / 深色模式 / 显词模式 / 云同步 / 检查更新 / 关于。配置过云同步后，抽屉里的「云同步」一行会显示上次同步时间和状态，点进去可以立即同步或改账号。
 - **应用内更新**：启动时静默检查更新，有新版本会在 App 内弹窗确认并下载安装。
 - 应用图标：小猴子抱香蕉。
 
@@ -139,11 +159,12 @@
 3. 签到日历显示本周每天是否学习，连续签到天数自动计算。
 4. 点底部「首页」直接回到单词本。
 
-### 6. 切换外观 / 检查更新
+### 6. 切换外观 / 配置云同步 / 检查更新
 
 1. 首页左上角 `☰` 打开左侧抽屉。
 2. 「跟随系统」默认开启，手机深色模式时自动切换；也可以关闭后手动切换「深色模式」。
-3. 「检查更新」检查新版本；「关于涛涛单词」查看版本说明。
+3. 「云同步」填坚果云账号 + 应用密码，保存后立刻同步一次，之后打开 App 回到前台、改词后、每 5 分钟自动同步，也可以点「立即同步」。抽屉里的「云同步」一行会显示上次同步时间和状态。
+4. 「检查更新」检查新版本；「关于涛涛单词」查看版本说明。
 
 ---
 
@@ -151,22 +172,28 @@
 
 首次安装后第一次用到 AI（打开详情页或查词出结果）会**自动弹出一次配置窗口**，之后不再打扰（左侧菜单也不再保留设置入口）。
 
-### 默认：DeepSeek（推荐，速度快）
+### 默认：智谱 GLM（免费）
 
-1. 打开 <https://platform.deepseek.com/>，左侧「充值」充少量余额（约 10 元即可，按量计费，讲 1000 个词条约 1 元）。
-2. 左侧「API keys」→ 创建 API Key，复制 `sk-` 开头的字符串。
-3. 回到 App 的弹窗：已预填接口地址 `https://api.deepseek.com` 与模型 `deepseek-flash`，把 Key 粘贴进去 → 保存。
-4. 之后进入详情页 / 查词结果页会自动流式生成 AI 讲解。
+1. 打开 <https://open.bigmodel.cn/>（智谱开放平台）注册并登录。
+2. 进入「控制台 → API Keys」→ 新建一个 API Key，复制粘贴到 App 的配置弹窗。
+3. 弹窗里默认已选中「智谱 GLM（免费）」，接口地址 `https://open.bigmodel.cn/api/paas/v4`、模型 `glm-4.7-flash` 都会自动填好，只需粘贴 Key → 保存。
+4. 之后进入详情页 / 查词结果页会在后台自动排队、边生成边流式显示 AI 讲解，生成完自动保存。
 
 ### 免费替代：硅基流动（9B 以下模型永久免费）
 
-在弹窗顶部的服务商预设里选择「硅基流动（免费不限量）」，地址和模型会自动填好（`https://api.siliconflow.cn/v1` / `Qwen/Qwen3-8B`）。去 <https://cloud.siliconflow.cn/> 注册 → 创建 API Key → 粘贴保存即可。免费池速度可能比 DeepSeek 慢一些。
+在弹窗顶部的服务商预设里横滑选择「硅基流动（免费）」，地址和模型会自动填好（`https://api.siliconflow.cn/v1` / `Qwen/Qwen3-8B`）。去 <https://cloud.siliconflow.cn/> 注册 → 创建 API Key → 粘贴保存即可。免费池速度可能比智谱慢一些。
+
+### 付费备选：DeepSeek
+
+在预设里选「DeepSeek（付费）」，地址 `https://api.deepseek.com`、模型 `deepseek-flash`。去 <https://platform.deepseek.com/> 充值并创建 API Key 后粘贴保存。
 
 ### 其他兼容接口
 
 弹窗里也可以手动填写任意 OpenAI 兼容的接口地址、API Key 与模型名。
 
-> 所有 API Key 只保存在手机本地的 SharedPreferences 中，不会上传到任何第三方服务器，也不会写进本仓库源码。如果误关了首次配置弹窗，可以在详情页点「去配置」重新填写。
+> 所有 API Key 只保存在本机（手机端 SharedPreferences / 电脑端 `data.json`），不会上传到任何第三方服务器，也不会随单词本云同步，更不会写进本仓库源码。手机和电脑各填一次即可。如果误关了首次配置弹窗，可以在详情页点「去配置」重新填写。旧版用 DeepSeek 的配置升级后会自动迁移成智谱默认值并清掉旧 Key，重新填智谱 Key 即可。
+
+> 桌面端设置：点左下角「设置」可以配置 AI、坚果云同步和划词快捷键；手机端配置在左侧抽屉「云同步」与首次弹出的 AI 设置里。
 
 ---
 
@@ -175,44 +202,49 @@
 - **学习一次**：在 App 内查词成功、从单词本进入详情页、显词模式点开单词、收藏，都算一次学习（同一天同一个词只算 1 次）。
 - **今日学习&复习**：今天学过的不同词条数。
 - **累计学习**：历史上学过的不同词条数（删掉的词仍保留学习记录）。
-- **今日总时长 / 累计时长**：App 在前台的停留时间，按分钟显示（不足 1 分钟记 0）。
-- **自动签到**：当天有任何一次学习行为即自动签到；连续签到按自然日连续计算，断一天即重新开始。
-- **数据存储**：单词本用 SQLite（`wordbook.db`，当前版本 4），学习统计用 SharedPreferences（`wordbook_stats`）。
+- **今日总时长 / 累计时长**：App 在前台的停留时间，按分钟显示（不足 1 分钟记 0）。配置云同步后，手机和电脑各自记录的时长会合并显示：同一天同一台设备的秒数取较大值，不同设备的秒数相加。
+- **自动签到**：当天有任何一次学习行为即自动签到；连续签到按自然日连续计算，断一天即重新开始。多端同步后，手机和电脑任一端学过都算当天已签到。
+- **数据存储**：单词本用 SQLite（`wordbook.db`，当前版本 5，新增 `forms / updated_at / deleted / deleted_at` 列支持同步和词形覆盖）；学习统计用 SharedPreferences（`wordbook_stats`，含多设备时长 `r_` 记录）；云端同步配置与设备 ID 存在 `wordbook_sync`。
 
 ---
 
 ## 隐私与权限说明
 
 - 无账号体系、无广告 SDK、无第三方统计埋点。
-- 单词本、学习记录、AI 讲解、API Key 全部保存在手机本地；卸载 App 才会清除（覆盖安装升级不会丢）。
-- 申请权限：`INTERNET`（联网查词 / 发音 / AI）、`REQUEST_INSTALL_PACKAGES`（应用内更新安装 APK）。
+- 单词本、学习记录、AI 讲解、API Key 默认全部保存在本机；卸载 App / 删除数据目录才会清除（覆盖安装升级不会丢）。
+- 只有你主动配置坚果云 WebDAV 后，单词本、AI 讲解和学习统计才会保存到 **你自己的坚果云** `dav.jianguoyun.com/dav/taotao-wordbook-sync.json` 这一个文件里；坚果云账号和应用密码只保存在本机。
+- 安卓端申请权限：`INTERNET`（联网查词 / 发音 / AI / 云同步）、`REQUEST_INSTALL_PACKAGES`（应用内更新安装 APK）。
 - 应用会访问的在线服务：
   - `dict.youdao.com`：词典释义、短语翻译、联想、真人发音音频；
   - `api.mymemory.translated.net`：长句兜底翻译；
   - `api.dictionaryapi.dev`、`api.tatoeba.org`、`api.datamuse.com`：英文释义 / 例句 / 近义词兜底；
-  - `api.deepseek.com`（或你自行配置的 AI 接口）：AI 讲解，仅发送当前词条与释义；
+  - `open.bigmodel.cn`（默认智谱，或你自行配置的 AI 接口）：AI 讲解，仅发送当前词条与释义；
+  - `dav.jianguoyun.com`（仅配置云同步后）：同步单词本与学习统计到你的坚果云；
   - `taotao-wordbook.app.workbuddy.host`：检查更新与下载新版本 APK。
+- Windows 桌面端窗口关闭时只隐藏到托盘，不退出进程；需要彻底退出时右键托盘图标选择退出。
 
 ---
 
 ## 技术栈与项目结构
 
-- 语言：Kotlin（原生 Android View 体系，非 Compose）
-- 构建：Gradle 8.7 + Android Gradle Plugin 8.5.2，JDK 17，compileSdk / targetSdk 35，minSdk 26
-- 依赖：AndroidX AppCompat / Material / RecyclerView / DrawerLayout、OkHttp、Kotlin Coroutines
-- 网络与存储：OkHttp + 启发性 SSE 流式解析；SQLiteOpenHelper；SharedPreferences
+- 安卓端：Kotlin（原生 Android View 体系，非 Compose）
+- 安卓构建：Gradle 8.7 + Android Gradle Plugin 8.5.2，JDK 17，compileSdk / targetSdk 35，minSdk 26
+- 安卓依赖：AndroidX AppCompat / Material / RecyclerView / DrawerLayout、OkHttp、Kotlin Coroutines
+- 安卓网络与存储：OkHttp + 启发性 SSE 流式解析；SQLiteOpenHelper（DB v5）；SharedPreferences；坚果云 WebDAV 用 OkHttp Basic Auth + 单 JSON 文件整份比较合并（`SyncManager`）
+- Windows 桌面端：Electron 45（`desktop/`，无前端框架，纯 HTML/CSS/JS；主进程用 Node 原生 `fetch` 调词典、AI SSE、WebDAV；单词本、统计与同步配置都存在本机 `%APPDATA%\taotao-wordbook\data.json`，坚果云账号 / AI Key 不随云同步）
 
 ```
 app/src/main/
 ├── java/com/workbuddy/wordbook/
-│   ├── MainActivity.kt        # 首页单词本、抽屉、显词模式、底部导航
-│   ├── SearchActivity.kt      # 查词页：联想、英/中查词、页内回退、AI 流式讲解
-│   ├── WordDetailActivity.kt  # 词条详情页：朗读、释义、例句、AI 讲解
-│   ├── StatsActivity.kt       # 「我的」统计页：概览 + 签到日历
+│   ├── MainActivity.kt        # 首页单词本、抽屉（云同步入口）、显词模式、底部导航
+│   ├── SearchActivity.kt      # 查词页：联想、英/中查词、页内回退、AI 流式讲解、收藏
+│   ├── WordDetailActivity.kt  # 词条详情页：朗读、释义、例句、AI 讲解、删词同步
+│   ├── StatsActivity.kt       # 「我的」统计页：概览 + 签到日历 + 同步后重绘
 │   ├── DictionaryApi.kt       # 有道主词典 + 中文→英文候选 + 海外兜底
-│   ├── AiHelper.kt            # OpenAI 兼容 AI 讲解（SSE 流式、提示词、配置弹窗）
-│   ├── StatsStore.kt          # 学习记录、时长、签到统计
-│   ├── WordDbHelper.kt        # SQLite 单词本（含 ai_note 列）
+│   ├── AiHelper.kt            # OpenAI 兼容 AI 讲解（智谱 GLM 免费默认、SSE 流式、提示词、配置弹窗）
+│   ├── SyncManager.kt         # 坚果云 WebDAV 单文件同步：增/改/软删墓碑、统计合并、设置弹窗
+│   ├── StatsStore.kt          # 学习记录、时长、签到统计、多设备统计合并
+│   ├── WordDbHelper.kt        # SQLite 单词本（DB v5：forms/updated_at/deleted/deleted_at）
 │   ├── TtsPlayer.kt           # 真人录音优先 + 系统 TTS 兜底
 │   ├── WordForms.kt           # 词形变化
 │   ├── ThemePref.kt           # 跟随系统 / 手动深色模式
@@ -220,11 +252,23 @@ app/src/main/
 │   ├── HistoryStore.kt        # 最近查过
 │   ├── Updater.kt             # 应用内更新
 │   ├── UiUtil.kt / FlowLayout.kt
-│   └── WordBookApp.kt         # Application：主题、AI 迁移、学习时长统计
+│   └── WordBookApp.kt         # Application：主题、AI 配置迁移、学习时长、云同步触发
 └── res/
     ├── layout/                # activity_main / search / detail / stats、item_word、drawer_menu、bottom_nav 等
     ├── values/ + values-night/ # 浅色 / 深色配色
     └── drawable/              # 图标与背景
+
+desktop/
+├── main.js                    # 主进程：本地数据、AI 后台队列（流式）、坚果云同步、托盘、Ctrl+Shift+Z 全局快捷键划词
+├── preload.js                 # contextBridge 暴露 window.api
+├── src/index.html             # 界面：单词本 / 统计 / 右侧详情 / 搜索浮层 / 设置弹窗
+├── src/app.js + styles.css    # 渲染逻辑与样式
+├── lib/ai.js                  # 智谱 GLM 等 OpenAI 兼容接口 SSE 流式
+├── lib/dictionary.js          # 有道 + 兜底词典
+├── lib/sync.js                # 坚果云 WebDAV 比较合并（与安卓端同一文件格式）
+├── lib/wordforms.js           # 词形变化
+├── lib/quotes.js              # 每日名言（带中文翻译与作者）
+└── assets/icon.png            # 应用 / 托盘图标
 ```
 
 ---
@@ -257,12 +301,24 @@ app/src/main/
 
 > 本项目未提交 `local.properties`、任何 keystore、API Key 或 APK 产物。
 
+### Windows 桌面端构建与安装
+
+1. 安装 Node.js 18+，然后：
+   ```bash
+   cd desktop
+   npm install
+   npm start
+   ```
+2. 打包为本地可用版本：把 `desktop/node_modules/electron/dist` 整个目录复制成安装目录（例如 `E:\Softwares\TaoTaoWordbook`），把 `electron.exe` 改名为 `TaoTaoWordbook.exe`，删除 `resources/default_app.asar`，再把 `main.js`、`preload.js`、`package.json`、`src/`、`lib/`、`assets/` 复制到 `resources/app/`。
+3. 给 `TaoTaoWordbook.exe` 建一个桌面快捷方式「涛涛单词」即可。数据保存在 `%APPDATA%\taotao-wordbook\data.json`，覆盖升级不会丢。
+
 ---
 
 ## 版本记录
 
 | 版本 | 主要内容 |
 | --- | --- |
+| v4.0.0 | 新增 **Windows 桌面端（Electron）**：单词本 / 统计 / 搜索浮层 / 右侧详情 / 设置、底部 Enter 输入栏、`Ctrl+K` 搜索、托盘最小化、`Ctrl+Shift+Z` 全局划词收录、后台流式 AI 队列、每日名言；安卓端新增**坚果云 WebDAV 云同步**（手机电脑共用一个单词本：增 / 改 / 软删墓碑 / 统计合并、前后台自动 + 手动同步、删除跨端生效）；默认 AI 换成免费的**智谱 GLM-4.7-Flash**（旧 DeepSeek 配置自动迁移）；词形变化随词同步；修复手动同步后首页列表不刷新 |
 | v3.9 | 英文查词成功后自动朗读发音（返回上一级不重复读） |
 | v3.8 | 首页 ↔ 我的 直接切换，去掉渐变 / 滑动动画 |
 | v3.7 | 修复 AI 流式讲解丢空格 / 换行、null 前缀问题，恢复分段排版 |
@@ -291,22 +347,31 @@ app/src/main/
 A：打字时是关键词联想；按搜索后会走「中文 → 英文」专门的结果页：列出相关英文单词 / 短语，点进去可以看详解，下面还有 AI 解析。
 
 **Q：AI 讲解为什么有时候要等几秒？**
-A：讲解是边生成边显示的（流式），首字通常很快出现，整段 300~400 字需要几秒。模型速度受网络影响；默认使用的 DeepSeek `deepseek-flash` 在国内属于最快一档。
+A：讲解是边生成边显示的（流式），首字通常很快出现，整段 300~400 字需要几秒。模型速度受网络影响；默认使用的智谱 `glm-4.7-flash` 是免费模型，网络慢时多等一会儿，或者到设置里换其它模型。
 
 **Q：AI 讲解保存在哪里？会重复扣费吗？**
-A：生成完自动保存到本地 `words.ai_note` 字段，下次打开直接展示；同一会话内还有内存缓存。只有手动点「重新生成」才会再次请求。
+A：生成完自动保存到本地 `words.ai_note` 字段，配置了云同步则随单词同步到另一台设备，下次打开直接展示；只有手动点「重新生成」才会再次请求。
 
 **Q：删掉单词后 AI 讲解还在吗？**
-A：不在。删除单词会连同该词的 AI 讲解一起删掉；学习统计里的「累计学习」仍保留历史记录。
+A：不在。删除单词会连同该词的 AI 讲解一起删掉，并且留下删除记录；手机或电脑任何一端删除，另一端同步后也会删掉，学习统计里的「累计学习」仍保留历史记录。
 
 **Q：为什么最近查过的词还在，但单词本里没有？**
 A：查过不等于收藏。只有点星标收藏的词才会进入首页单词本。
 
-**Q：不想用 DeepSeek 了，可以换吗？**
-A：可以，首次配置弹窗里支持切换到硅基流动免费模型或填写任意 OpenAI 兼容接口。
+**Q：不想用智谱了，可以换吗？**
+A：可以，设置里支持切换到硅基流动免费模型、DeepSeek（付费）或填写任意 OpenAI 兼容接口。手机端和电脑端的 AI Key 各自填一次、各自保存在本机，不随单词本同步。
+
+**Q：电脑和手机怎么同步？要一直开着吗？**
+A：不需要实时。两台设备各自在设置里填同一个坚果云账号和应用密码，打开软件、改词、每 5 分钟或手动点「立即同步」时就会拉取云端文件合并再传回去；连上 WiFi 刷新一下即可。安卓端左侧抽屉「云同步」是入口，电脑端左下角「云同步」和「设置」都是入口。
+
+**Q：云同步会不会把删掉的词又同步回来？**
+A：不会。删除会留下墓碑（`deleted=true`），合并时墓碑和内容修改都按修改时间比较，较新的删除会覆盖旧版本；所有端同步后都会隐藏并清掉该词的讲解。
+
+**Q：坚果云填什么密码？**
+A：填**应用密码**，不是坚果云登录密码。到坚果云网页版「账户信息 → 安全选项 → 第三方应用管理 → 添加应用」生成一个，只用来授权涛涛单词读写 `taotao-wordbook-sync.json` 这一个文件。
 
 **Q：覆盖安装会丢单词本吗？**
-A：不会。单词本、统计、设置都保存在手机应用数据里；只要签名一致、不卸载，直接覆盖升级即可。
+A：不会。单词本、统计、设置都保存在手机应用数据 / 电脑 `%APPDATA%\taotao-wordbook` 里；只要签名一致、不卸载，直接覆盖升级即可。v4.0.0 沿用与旧版相同的 Android 调试签名，可以直接覆盖安装。
 
 ---
 
