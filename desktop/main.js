@@ -16,7 +16,7 @@ const syncLib = require('./lib/sync');
 const wordforms = require('./lib/wordforms');
 const QUOTES = require('./lib/quotes');
 
-const APP_VERSION = '4.0.2';
+const APP_VERSION = '4.0.3';
 const APP_ID = 'com.houyvtao.taotaowordbook';
 const MAX_ADD_LENGTH = 200;
 const STUDY_TICK_MS = 10000;
@@ -947,18 +947,35 @@ async function writeClipboardText(text) {
   } catch (_) { /* ignore */ }
 }
 
+async function clearClipboard() {
+  try {
+    const v = clipboard.clear();
+    if (v && typeof v.then === 'function') await v;
+  } catch (_) { /* ignore */ }
+}
+
 async function handleHotkey() {
   // 本窗口在前台时不拦截（在应用内复制文字不受影响）
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused()) return;
 
+  console.log('[hotkey] triggered');
   const before = await readClipboardText();
-  clipboard.clear();
+  // 等用户松开 Ctrl / Shift，否则模拟的 Ctrl+C 会带上 Shift 变成 Ctrl+Shift+C，Obsidian 这类软件里就复制不到
+  await sleep(160);
+  await clearClipboard();
   const sent = await sendCtrlC();
-  await sleep(180);
-  let text = await readClipboardText();
+  // 模拟按键是另起进程发的，Obsidian 处理复制也要一点时间：轮询剪贴板最多等 1.6 秒，别只等 180ms
+  let text = '';
+  const deadline = Date.now() + 1600;
+  while (Date.now() < deadline) {
+    await sleep(60);
+    text = await readClipboardText();
+    if (text && text.trim()) break;
+  }
   // 还原剪贴板原来的内容
   if (before) await writeClipboardText(before);
-  else clipboard.clear();
+  else await clearClipboard();
+  console.log('[hotkey] copied chars:', text.length);
 
   if (!sent) {
     notify('划词收录失败', '没能向当前窗口发送复制指令，请再试一次');
@@ -990,6 +1007,7 @@ function registerHotkey(accel) {
   if (prev) { try { globalShortcut.unregister(prev); } catch (_) { /* ignore */ } }
   let ok = false;
   try { ok = globalShortcut.register(accel, handler); } catch (e) { ok = false; }
+  console.log('[hotkey] register', accel, ok);
   if (ok) {
     currentHotkey = accel;
     return true;
