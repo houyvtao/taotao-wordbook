@@ -14,6 +14,8 @@ const I = {
   starFill: '<svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z"/></svg>',
   sparkle: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chevLeft: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  chevRight: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>'
 };
 
@@ -474,23 +476,56 @@ function finishConfirm(val) {
 }
 
 /* ============================ 统计页 ============================ */
+const CAL_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const CAL_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+let calViewYear = null;
+let calViewMonth = null;
+
 function renderStats() {
   const st = S.stats;
   if (!st) return;
   const q = (S.meta && S.meta.quote) || { text: '', original: '', author: '' };
   const week = st.week || [];
   const signedThisWeek = week.filter((d) => d.signed).length;
-  const cols = week.map((d) => `
-    <div class="day-col${d.signed ? ' signed' : ''}${d.isToday ? ' today' : ''}${d.isFuture ? ' future' : ''}">
-      <div class="day-label">${esc(d.label)}</div>
-      <div class="day-circle">${d.isToday ? '今' : d.dayNum}</div>
-      <div class="day-words">${d.signed ? d.wordCount + ' 词' : ''}</div>
-    </div>`).join('');
+
+  const now = new Date();
+  const todayY = now.getFullYear();
+  const todayM = now.getMonth();
+  const todayD = now.getDate();
+  if (calViewYear == null || calViewMonth == null) {
+    calViewYear = todayY;
+    calViewMonth = todayM;
+  }
+  const firstDow = (new Date(calViewYear, calViewMonth, 1).getDay() + 6) % 7; // 周一 = 0
+  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+  const dayCounts = st.dayCounts || {};
+  const todayStart = new Date(todayY, todayM, todayD).getTime();
+  let signedMonth = 0;
+  let wordsMonth = 0;
+  const calCells = [];
+  for (let i = 0; i < firstDow; i++) calCells.push('<div class="cal-cell empty"></div>');
+  for (let d = 1; d <= daysInMonth; d++) {
+    const k = `${calViewYear}-${pad2(calViewMonth + 1)}-${pad2(d)}`;
+    const cnt = dayCounts[k] || 0;
+    const signed = cnt > 0;
+    if (signed) { signedMonth++; wordsMonth += cnt; }
+    const isToday = calViewYear === todayY && calViewMonth === todayM && d === todayD;
+    const isFuture = new Date(calViewYear, calViewMonth, d).getTime() > todayStart;
+    calCells.push(`<div class="cal-cell${signed ? ' signed' : ''}${isToday ? ' today' : ''}${isFuture ? ' future' : ''}" title="${k}${signed ? ' · 学了 ' + cnt + ' 个词' : ''}">
+      <div class="cal-day-num">${d}</div>
+      <div class="cal-day-count">${signed ? cnt + ' 词' : (isToday ? '今天' : '')}</div>
+    </div>`);
+  }
+  const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+  for (let i = firstDow + daysInMonth; i < totalCells; i++) calCells.push('<div class="cal-cell empty"></div>');
+  const isThisMonth = calViewYear === todayY && calViewMonth === todayM;
 
   const hours = Math.floor(st.totalMinutes / 60);
   const mins = st.totalMinutes % 60;
   const totalSub = st.totalMinutes >= 60 ? `约 ${hours} 小时 ${mins} 分钟` : (st.totalMinutes > 0 ? '不到 1 小时，慢慢攒' : '刚开始，慢慢来');
 
+  const scroller = $('#statsScroll');
+  const prevScroll = scroller ? scroller.scrollTop : 0;
   $('#statsScroll').innerHTML = `
     <div class="stats-inner">
       <div class="stats-title"><h1>统计</h1><span class="muted">每天学一点，日历会记住</span></div>
@@ -517,7 +552,7 @@ function renderStats() {
         <div class="stat-card">
           <div class="stat-label">连续签到</div>
           <div class="stat-value">${st.streak}<small>天</small></div>
-          <div class="stat-sub">本周已签到 ${signedThisWeek} 天</div>
+          <div class="stat-sub">本周 ${signedThisWeek} 天 · 本月 ${signedMonth} 天</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">累计学习</div>
@@ -528,13 +563,23 @@ function renderStats() {
 
       <div class="cal-card">
         <div class="cal-head">
-          <div class="cal-title">签到日历 · 本周</div>
+          <div class="cal-title">签到日历</div>
           <div class="cal-streak">已连续签到 <b>${st.streak}</b> 天</div>
         </div>
-        <div class="cal-grid">${cols}</div>
+        <div class="cal-toolbar">
+          <div class="cal-nav">
+            <button class="cal-arrow" data-cal-nav="-1" title="上个月" aria-label="上个月">${I.chevLeft}</button>
+            <div class="cal-month"><span class="cal-month-name">${CAL_MONTH_NAMES[calViewMonth]}</span> <span class="cal-year">${calViewYear}</span></div>
+            <button class="cal-arrow" data-cal-nav="1" title="下个月" aria-label="下个月">${I.chevRight}</button>
+          </div>
+          <div class="cal-month-meta">本月签到 <b>${signedMonth}</b> 天 · <b>${wordsMonth}</b> 词${isThisMonth ? '' : '<button class="cal-today-btn" data-cal-today="1">回到本月</button>'}</div>
+        </div>
+        <div class="cal-week-row">${CAL_WEEKDAYS.map((w) => `<div class="cal-week-day">${w}</div>`).join('')}</div>
+        <div class="cal-grid cal-month-grid">${calCells.join('')}</div>
         <div class="cal-foot">今天学了 ${st.todayWords} 个词${st.todayWords === 0 && st.streak === 0 ? '，收一个词就算今天签到了' : ''}。某天收过词或复习过词，那天就会点亮（手机和电脑的统计同步合并）。</div>
       </div>
     </div>`;
+  if (scroller) scroller.scrollTop = prevScroll;
 }
 
 /* ============================ 搜索 ============================ */
@@ -1241,7 +1286,23 @@ function bindEvents() {
 
   // 统计页
   $('#statsScroll').addEventListener('click', (e) => {
-    if (e.target.closest('#quoteBtn')) api.nextQuote();
+    if (e.target.closest('#quoteBtn')) { api.nextQuote(); return; }
+    const nav = e.target.closest('[data-cal-nav]');
+    if (nav) {
+      const delta = Number(nav.dataset.calNav) || 0;
+      const d = new Date(calViewYear, calViewMonth + delta, 1);
+      calViewYear = d.getFullYear();
+      calViewMonth = d.getMonth();
+      renderStats();
+      return;
+    }
+    if (e.target.closest('[data-cal-today]')) {
+      const now = new Date();
+      calViewYear = now.getFullYear();
+      calViewMonth = now.getMonth();
+      renderStats();
+      return;
+    }
   });
 
   // 搜索页
