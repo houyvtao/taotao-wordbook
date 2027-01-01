@@ -16,8 +16,8 @@ const syncLib = require('./lib/sync');
 const wordforms = require('./lib/wordforms');
 const QUOTES = require('./lib/quotes');
 
-const APP_VERSION = '4.0.3';
-const APP_ID = 'com.houyvtao.taotaowordbook';
+const APP_VERSION = '4.0.4';
+const APP_ID = 'com.houyvtao.taotaowordbook.v2';
 const MAX_ADD_LENGTH = 200;
 const STUDY_TICK_MS = 10000;
 const SYNC_URL = process.env.TAOTAO_SYNC_URL || syncLib.SYNC_URL;
@@ -28,6 +28,9 @@ app.setPath('userData', path.join(app.getPath('appData'), 'taotao-wordbook'));
 
 const DATA_FILE = path.join(app.getPath('userData'), 'data.json');
 const ICON_PATH = path.join(__dirname, 'assets', 'icon.png');
+const ICON_ICO_PATH = path.join(__dirname, 'assets', 'icon.ico');
+// Windows 任务栏用 ICO 最稳，PNG 在部分系统上会被当成默认的 Electron 原子图标
+const WINDOW_ICON_PATH = process.platform === 'win32' && fs.existsSync(ICON_ICO_PATH) ? ICON_ICO_PATH : ICON_PATH;
 
 // ============================ 本地数据 ============================
 
@@ -203,6 +206,13 @@ function computeStats() {
     });
   }
 
+  // 每天签到的词数（给桌面端整月日历用；只有收过词的日期才放进来）
+  const dayCounts = {};
+  for (const k of Object.keys(days)) {
+    const n = wordsOf(k).length;
+    if (n > 0) dayCounts[k] = n;
+  }
+
   return {
     todayWords,
     totalWords: all.size,
@@ -212,6 +222,7 @@ function computeStats() {
     totalSeconds: totalSec,
     streak,
     week,
+    dayCounts,
     todayKey: tk
   };
 }
@@ -246,7 +257,7 @@ function createWindow() {
     minHeight: 640,
     show: false,
     title: '涛涛单词',
-    icon: ICON_PATH,
+    icon: WINDOW_ICON_PATH,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#121212' : '#ffffff',
     autoHideMenuBar: true,
     webPreferences: {
