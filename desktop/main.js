@@ -16,7 +16,7 @@ const syncLib = require('./lib/sync');
 const wordforms = require('./lib/wordforms');
 const QUOTES = require('./lib/quotes');
 
-const APP_VERSION = '4.0.1';
+const APP_VERSION = '4.0.2';
 const APP_ID = 'com.houyvtao.taotaowordbook';
 const MAX_ADD_LENGTH = 200;
 const STUDY_TICK_MS = 10000;
@@ -406,6 +406,7 @@ function addWord(rawText) {
     deletedAt: 0
   };
   aiErrors.delete(k);
+  resetAiRetry(k);
   aiStreamCache.delete(k);
   dictTried.delete(k);
   saveNow();
@@ -425,6 +426,7 @@ function deleteWord(key) {
   // 1) 停掉后台正在跑的 AI 讲解并清掉内存里的缓存
   aiQueue = aiQueue.filter((x) => x !== k);
   forcedAi.delete(k);
+  resetAiRetry(k);
   aiErrors.delete(k);
   dictTried.delete(k);
   if (currentAiKey === k && currentAbort) {
@@ -492,6 +494,7 @@ function favoriteFromEntry(word, entry, aiNote) {
   if (aiNote && ai.isFreshNote(aiNote)) rec.aiNote = aiNote;
   store.words[k] = rec;
   aiErrors.delete(k);
+  resetAiRetry(k);
   dictTried.delete(k);
   saveNow();
   markStudied(k);
@@ -511,9 +514,66 @@ let currentAbort = null;
 const aiStreamCache = new Map(); // key -> 流式中的部分文本
 const aiErrors = new Map(); // key -> 错误信息
 const forcedAi = new Set(); // 用户手动点「重新生成」的词
+// 免费模型经常 429（请求太频繁/免费额度紧张），自动退避重试直到成功，不用用户手点
+const aiRetryTimers = new Map(); // key -> setTimeout id
+const aiRetryCount = new Map(); // key -> 已自动重试次数
+const aiRetryNextAt = new Map(); // key -> 下次自动重试时间戳
+const AI_RETRY_DELAYS = [2000, 4000, 7000, 11000, 15000, 20000]; // 之后固定每 20 秒一直试
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hasAiKey = () => !!(store.settings.ai.key && store.settings.ai.key.trim());
+
+function clearAiRetryTimer(k) {
+  const t = aiRetryTimers.get(k);
+  if (t) { clearTimeout(t); aiRetryTimers.delete(k); }
+  aiRetryNextAt.delete(k);
+}
+
+function resetAiRetry(k) {
+  clearAiRetryTimer(k);
+  aiRetryCount.delete(k);
+}
+
+function resetAllAiRetries() {
+  for (const t of aiRetryTimers.values()) { try { clearTimeout(t); } catch (_) { /* ignore */ } }
+  aiRetryTimers.clear();
+  aiRetryCount.clear();
+  aiRetryNextAt.clear();
+}
+
+function isAiErrorRetryable(errMsg) {
+  const s = String(errMsg || '');
+  if (!s) return true;
+  // 配置/账号类错误重试也没用；限流、网络、超时、空回复、5xx 都自动重试
+  if (/API Key|余额不足|还没(有)?填/.test(s)) return false;
+  return true;
+}
+
+function kickAiQueueSoon() {
+  pushState(true);
+  if (!aiBusy) processAiQueue().catch((e) => { console.error('AI 队列异常：', e); aiBusy = false; });
+}
+
+function scheduleAiAutoRetry(k, errMsg) {
+  const w = store.words[k];
+  if (!w || w.deleted || !hasAiKey() || !needsAi(k)) return;
+  if (!isAiErrorRetryable(errMsg)) return;
+  clearAiRetryTimer(k);
+  const n = (aiRetryCount.get(k) || 0) + 1;
+  aiRetryCount.set(k, n);
+  const delay = AI_RETRY_DELAYS[Math.min(n - 1, AI_RETRY_DELAYS.length - 1)];
+  aiRetryNextAt.set(k, Date.now() + delay);
+  const timer = setTimeout(() => {
+    aiRetryTimers.delete(k);
+    aiRetryNextAt.delete(k);
+    const cur = store.words[k];
+    if (!cur || cur.deleted || !needsAi(k) || !hasAiKey()) return;
+    aiErrors.delete(k);
+    if (!aiQueue.includes(k) && currentAiKey !== k) aiQueue.push(k);
+    kickAiQueueSoon();
+  }, delay);
+  aiRetryTimers.set(k, timer);
+}
 
 function needsAi(k) {
   const w = store.words[k];
@@ -599,6 +659,7 @@ async function processAiQueue() {
 
       currentAiKey = k;
       aiErrors.delete(k);
+      aiRetryNextAt.delete(k);
       aiStreamCache.set(k, '');
       pushState(true);
       send('ai:status', { key: k, status: 'generating' });
@@ -638,6 +699,7 @@ async function processAiQueue() {
           cur.aiNote = res.text;
           cur.updatedAt = Date.now();
           forcedAi.delete(k);
+          resetAiRetry(k);
           aiStreamCache.delete(k);
           ok = true;
           saveNow();
@@ -658,7 +720,8 @@ async function processAiQueue() {
         aiStreamCache.delete(k);
         if (cur2 && !cur2.deleted && errMsg) {
           aiErrors.set(k, errMsg);
-          send('ai:error', { key: k, error: errMsg });
+          scheduleAiAutoRetry(k, errMsg);
+          send('ai:error', { key: k, error: errMsg, retryCount: aiRetryCount.get(k) || 0 });
         }
       }
       currentAiKey = null;
@@ -960,6 +1023,8 @@ function toPublicWord(w) {
   out.aiStatus = st;
   if (st === 'generating') out.aiPartial = aiStreamCache.get(w.key) || '';
   if (st === 'error') out.aiError = aiErrors.get(w.key) || '';
+  out.aiRetryCount = aiRetryCount.get(w.key) || 0;
+  out.aiRetryNextAt = aiRetryNextAt.get(w.key) || 0;
   return out;
 }
 
@@ -1023,6 +1088,7 @@ ipcMain.handle('word:regenerate', (_e, key) => {
   if (currentAiKey === k) return { ok: false, error: '正在生成中，稍等' };
   forcedAi.add(k);
   aiErrors.delete(k);
+  resetAiRetry(k); // 手动点「重新生成」当作重新开始，退避间隔从头算
   if (!aiQueue.includes(k)) aiQueue.push(k);
   pushState(true);
   if (!aiBusy) processAiQueue().catch(() => { aiBusy = false; });
@@ -1070,6 +1136,7 @@ ipcMain.handle('settings:saveAI', (_e, cfg) => {
   const key = cfg?.key === undefined ? store.settings.ai.key : String(cfg.key).trim();
   store.settings.ai = { base: base.replace(/\/+$/, ''), model, key };
   // 换了配置：之前的失败结果都清掉，队列重新排一遍
+  resetAllAiRetries();
   aiErrors.clear();
   forcedAi.clear();
   aiQueue = [];
