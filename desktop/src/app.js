@@ -254,13 +254,9 @@ function renderWordList() {
   $('#emptyState').classList.toggle('hidden', words.length > 0);
   const prevScroll = list.scrollTop;
   list.innerHTML = words.map((w) => {
-    const brief = briefMeaning(w.meaning);
-    const gen = w.aiStatus === 'generating' || w.aiStatus === 'queued' || w.aiStatus === 'pending';
-    const meaningLine = brief || (gen ? '正在查词典、生成 AI 讲解…' : (w.aiStatus === 'nokey' ? '还没有释义，收进后去设置里配个免费 AI Key' : '还没有释义'));
     return `<div class="word-row${w.key === selectedKey ? ' selected' : ''}" data-key="${esc(w.key)}">
       <div class="row-main">
         <div class="row-word"><span class="w">${esc(w.word)}</span>${w.phonetic ? `<span class="row-phonetic">${esc(w.phonetic)}</span>` : ''}</div>
-        <div class="row-meaning">${esc(meaningLine)}</div>
       </div>
       <div class="row-side">
         ${aiPillHtml(w)}
@@ -270,6 +266,7 @@ function renderWordList() {
   }).join('');
   list.scrollTop = prevScroll;
   lastWordsSig = wordsSignature();
+  closeRowMenu();
 
   if (flashKey) {
     const row = list.querySelector(`[data-key="${CSS.escape(flashKey)}"]`);
@@ -428,11 +425,39 @@ function renderDetail() {
 async function handleDeleteSelected() {
   const w = S.words.find((x) => x.key === selectedKey);
   if (!w) return;
-  const ok = await confirmDialog(`确定删掉「${w.word}」吗？`, 'AI 讲解和后台任务会一起清掉；手机端同步后也会删掉。');
-  if (!ok) return;
-  const r = await api.deleteWord(w.key);
-  if (r && r.ok) showToast('已删掉，同步后手机端也会删掉', 'ok');
-  else showToast((r && r.error) || '删除失败', 'error');
+  deleteWordNow(w.key, w.word);
+}
+
+async function deleteWordNow(key, word) {
+  if (!key) return;
+  const r = await api.deleteWord(key);
+  if (r && r.ok) {
+    showToast(`学会了，已删掉「${clip(word, 24)}」`, 'ok');
+    if (selectedKey === key) closeDetail();
+  } else {
+    showToast((r && r.error) || '删除失败', 'error');
+  }
+}
+
+/* ============================ 列表右键菜单 ============================ */
+let rowMenuKey = null;
+function closeRowMenu() {
+  const menu = $('#rowMenu');
+  if (!menu) return;
+  menu.classList.add('hidden');
+  rowMenuKey = null;
+}
+function openRowMenu(x, y, key) {
+  const menu = $('#rowMenu');
+  if (!menu) return;
+  rowMenuKey = key;
+  menu.classList.remove('hidden');
+  const mw = menu.offsetWidth || 160;
+  const mh = menu.offsetHeight || 44;
+  const px = Math.max(8, Math.min(x, window.innerWidth - mw - 8));
+  const py = Math.max(8, Math.min(y, window.innerHeight - mh - 8));
+  menu.style.left = px + 'px';
+  menu.style.top = py + 'px';
 }
 
 /* ============================ 确认框 ============================ */
@@ -584,23 +609,30 @@ async function onSearchInput() {
   const q = $('#searchInput').value.trim();
   if (aiSugTimer) { clearTimeout(aiSugTimer); aiSugTimer = null; }
   if (!q) { hideSuggest(); showSearchHome(); return; }
-  if (/[\u4e00-\u9fff]/.test(q)) {
-    hideSuggest(); hideSearchHome();
-    searchState.mode = 'zhprompt';
-    const r = $('#searchResult');
-    r.classList.remove('hidden');
-    r.innerHTML = `<div class="search-tip" style="margin-top:24px">中文查询：按 <b>Enter</b> 或点「查一下」，会列出对应的英文表达并给 AI 讲解。</div>`;
-    return;
-  }
+  const isZh = /[\u4e00-\u9fff]/.test(q);
   const seq = ++aiSugSeq;
   aiSugTimer = setTimeout(async () => {
-    let list = [];
-    try { list = await api.suggest(q); } catch (e) { list = []; }
+    let raw = [];
+    try { raw = isZh ? await api.suggestZh(q) : await api.suggest(q); } catch (e) { raw = []; }
     if (seq !== aiSugSeq || !searchOpen) return;
     if ($('#searchInput').value.trim() !== q) return;
-    currentSugList = list || [];
+    currentSugList = isZh
+      ? (raw || []).map((c) => ({ word: c.word, explain: c.zh || '' }))
+      : (raw || []);
     activeSugIndex = -1;
-    if (!currentSugList.length) { hideSuggest(); showSearchHome(); return; }
+    if (!currentSugList.length) {
+      hideSuggest();
+      if (isZh) {
+        hideSearchHome();
+        searchState.mode = 'zhprompt';
+        const r = $('#searchResult');
+        r.classList.remove('hidden');
+        r.innerHTML = `<div class="search-tip" style="margin-top:24px">没自动列出「${esc(q)}」的英文候选，按 <b>Enter</b> 或点「查一下」，让 AI 整理相关表达。</div>`;
+      } else {
+        showSearchHome();
+      }
+      return;
+    }
     hideSearchHome();
     const r = $('#searchResult'); r.classList.add('hidden');
     const panel = $('#suggestPanel');
@@ -898,11 +930,10 @@ async function favoriteFromSearch(entry) {
 
 async function unfavoriteFromSearch() {
   const key = keyOf(searchState.word);
-  const ok = await confirmDialog(`取消收藏「${searchState.word}」？`, '会把它从单词本里删掉，手机端同步后也会删掉。');
-  if (!ok) return;
+  const word = searchState.word;
   const r = await api.deleteWord(key);
   if (r && r.ok) {
-    showToast('已取消收藏');
+    showToast(`已删掉「${clip(word, 24)}」`, 'ok');
     try { applyState(await api.getState()); } catch (err) { /* ignore */ }
     if (searchState.mode === 'en') renderSearchResult();
   } else {
@@ -1141,6 +1172,26 @@ function bindEvents() {
     if (!row) return;
     selectWord(row.dataset.key);
   });
+  // 单词列表右键：删掉
+  $('#wordList').addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('.word-row');
+    if (!row) return;
+    e.preventDefault();
+    openRowMenu(e.clientX, e.clientY, row.dataset.key);
+  });
+  $('#rowMenu').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-row-action="delete"]');
+    if (!btn) return;
+    const key = rowMenuKey;
+    closeRowMenu();
+    const w = S.words.find((x) => x.key === key);
+    if (w) deleteWordNow(w.key, w.word);
+  });
+  document.addEventListener('mousedown', (e) => {
+    if (!e.target.closest('#rowMenu')) closeRowMenu();
+  }, true);
+  $('#wordList').addEventListener('scroll', closeRowMenu, { passive: true });
+  window.addEventListener('blur', closeRowMenu);
 
   // 列表底部输入栏
   const addInput = $('#addInput');
@@ -1312,6 +1363,7 @@ function bindEvents() {
       return;
     }
     if (e.key === 'Escape') {
+      if (!$('#rowMenu').classList.contains('hidden')) { closeRowMenu(); return; }
       if (!$('#confirmOverlay').classList.contains('hidden')) { finishConfirm(false); return; }
       if (settingsOpen) { closeSettings(); return; }
       if (searchOpen) {
